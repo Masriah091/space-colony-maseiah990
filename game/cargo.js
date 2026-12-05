@@ -1,49 +1,40 @@
-// cargo.js — muatan kapal GEROBAK.
-// Satu tugas: apa yang ada di palka, berapa beratnya, dan kontrak mana yang
-// sudah terpenuhi begitu kapal merapat di koloni tujuan. Muat / bongkar di sini,
-// hitung untung di ledgerLog.js.
+// cargo.js — the GEROBAK's hold: 12 slots, per-good counts, load/unload.
+// One job: what the ship carries. Prices live in market.js.
+import { GOODS } from './market.js';
 
-import { GOODS } from './colonies.js';
+export const CARGO_MAX = 12;
 
-export function emptyCargo() {
-  return { BERAS: 0, GARAM: 0, OBAT: 0, MESIN: 0, REMPAH: 0 };
+export function createCargo() {
+  return { BERAS: 6, OBAT: 2, GARAM: 0, MESIN: 0, REMPAH: 0 };
 }
 
-// Daftar isi palka untuk HUD: hanya barang yang jumlahnya > 0.
-export function cargoList(state) {
-  return Object.keys(state.cargo)
-    .filter((k) => state.cargo[k] > 0)
-    .map((k) => ({ good: k, qty: state.cargo[k], label: GOODS[k].label }));
+export function cargoUsed(cargo) {
+  let n = 0;
+  for (const g of GOODS) n += cargo[g] || 0;
+  return n;
 }
 
-// Kontrak yang bisa diserahkan di koloni ini: barang + jumlah sudah di palka.
-// Isi palka dari pasar: beli 1 unit — dipakai tombol BELI di panel pasar.
-export function loadOne(state, good) {
-  state.cargo[good] = (state.cargo[good] || 0) + 1;
+export function cargoFree(cargo) {
+  return CARGO_MAX - cargoUsed(cargo);
 }
 
-// Bongkar 1 unit — dipakai tombol JUAL di panel pasar.
-export function unloadOne(state, good) {
-  if ((state.cargo[good] || 0) > 0) state.cargo[good] -= 1;
+// Short manifest line for the HUD: "BERASx6 OBATx2".
+export function cargoSummary(cargo) {
+  const parts = [];
+  for (const g of GOODS) if (cargo[g] > 0) parts.push(g + 'x' + cargo[g]);
+  return parts.length ? parts.join(' ') : 'KOSONG';
 }
 
-export function deliverableContracts(state, colonyId) {
-  return state.contracts.filter(
-    (c) => !c.done && c.to === colonyId && (state.cargo[c.good] || 0) >= c.qty,
-  );
+export function cargoAdd(cargo, good, n) {
+  const room = cargoFree(cargo);
+  const take = Math.max(0, Math.min(n, room));
+  cargo[good] = (cargo[good] || 0) + take;
+  return take;
 }
 
-// Serahkan kontrak: barang keluar dari palka, bayaran masuk, stamp TERKIRIM.
-// Tepat waktu (sol tersisa >= 0 saat deadline) = bayaran penuh + bonus 25%.
-// Terlambat = setengah bayaran, tanpa bonus.
-export function deliverContract(state, contract) {
-  state.cargo[contract.good] -= contract.qty;
-  const onTime = state.sol >= 0 && state.solUsed <= contract.deadlineSol;
-  const pay = onTime ? Math.round(contract.pay * 1.25) : Math.round(contract.pay * 0.5);
-  state.credits += pay;
-  state.earned += pay;
-  contract.done = true;
-  contract.paid = pay;
-  contract.onTime = onTime;
-  return { pay, onTime };
+export function cargoRemove(cargo, good, n) {
+  const have = cargo[good] || 0;
+  const give = Math.max(0, Math.min(n, have));
+  cargo[good] = have - give;
+  return give;
 }

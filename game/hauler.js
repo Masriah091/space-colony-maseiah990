@@ -1,97 +1,88 @@
-// hauler.js — kapal kargo GEROBAK: gerak, thrust, drift, warp, merapat.
-// Satu tugas: fisika kapal. Newton sederhana — tanpa gesekan, thrust menambah
-// kecepatan, drift terlihat dari jejak. Autopilot mengarahkan kapal ke koloni
-// tujuan; warp melompat sebagian jalan dengan biaya fuel besar.
+// hauler.js — the cargo ship GEROBAK: WASD thrust, click-to-autopilot and
+// the warp jump. One job: how the ship moves. Fuel lives in fuel.js.
 
-import { colonyDistance } from './colonies.js';
-import { warpCost, burnFuel } from './fuel.js';
+export const THRUST = 140; // px/s^2
+export const WARP_JUMP = 400; // px per jump
+export const WARP_COOLDOWN = 4; // seconds
+export const SHIP_SIZE = 56; // px, hull length
 
-export function newShip(x, y) {
-  return { x, y, vx: 0, vy: 0, angle: -Math.PI / 2, thrusting: false, trail: [] };
+export function createHauler(x, y) {
+  return {
+    x, y, vx: 0, vy: 0, angle: -Math.PI / 2,
+    thrusting: false, warpCd: 0, warpFlash: 0,
+    trail: [], // warp trail: fading light segments {x1,y1,x2,y2,life}
+  };
 }
 
-const THRUST = 260;   // percepatan px/detik^2
-const MAX_SPEED = 210;
-
-// Satu langkah fisika. keys: {up, left, right}. dt dalam detik.
-export function stepShip(state, keys, dt) {
-  const s = state.ship;
-  s.thrusting = false;
-  if (keys.left) s.angle -= 2.6 * dt;
-  if (keys.right) s.angle += 2.6 * dt;
-  if (keys.up && state.fuel > 0) {
-    s.vx += Math.cos(s.angle) * THRUST * dt;
-    s.vy += Math.sin(s.angle) * THRUST * dt;
-    s.thrusting = true;
-    burnFuel(state, 2.2 * dt);
-  }
-  // Batasi kecepatan, lalu drift tanpa gesekan.
-  const sp = Math.hypot(s.vx, s.vy);
-  if (sp > MAX_SPEED) { s.vx *= MAX_SPEED / sp; s.vy *= MAX_SPEED / sp; }
-  s.x += s.vx * dt;
-  s.y += s.vy * dt;
-  // Pantul lembut di tepi peta.
-  if (s.x < 20) { s.x = 20; s.vx = Math.abs(s.vx) * 0.5; }
-  if (s.x > 1260) { s.x = 1260; s.vx = -Math.abs(s.vx) * 0.5; }
-  if (s.y < 100) { s.y = 100; s.vy = Math.abs(s.vy) * 0.5; }
-  if (s.y > 700) { s.y = 700; s.vy = -Math.abs(s.vy) * 0.5; }
-  // Jejak drift: posisi ekor kapal tiap frame, memudar.
-  s.trail.push({ x: s.x, y: s.y, a: 0.55 });
-  if (s.trail.length > 26) s.trail.shift();
-  for (const t of s.trail) t.a *= 0.985;
+// WASD thrust: accelerate, cap speed, gentle drift when no key is held.
+export function applyThrust(ship, keys, dt) {
+  let ax = 0;
+  let ay = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) ay -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) ay += 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ax -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ax += 1;
+  ship.thrusting = ax !== 0 || ay !== 0;
+  if (!ship.thrusting) return;
+  const len = Math.hypot(ax, ay);
+  ship.vx += (ax / len) * THRUST * dt;
+  ship.vy += (ay / len) * THRUST * dt;
+  ship.angle = Math.atan2(ay, ax);
+  const speed = Math.hypot(ship.vx, ship.vy);
+  const max = 260;
+  if (speed > max) { ship.vx = (ship.vx / speed) * max; ship.vy = (ship.vy / speed) * max; }
 }
 
-// Autopilot: putar kapal ke arah koloni tujuan, gas bila searah, rem bila dekat.
-// Dipakai saat pemain klik koloni di peta. Kembalikan jarak tersisa.
-export function autopilot(state, target, dt) {
-  const s = state.ship;
-  const dx = target.x - s.x, dy = target.y - s.y;
+// Autopilot: steer toward the target colony and ease in when close.
+export function applyAutopilot(ship, target, dt) {
+  if (!target) return false;
+  const dx = target.x - ship.x;
+  const dy = target.y - ship.y;
   const dist = Math.hypot(dx, dy);
-  const want = Math.atan2(dy, dx);
-  let diff = want - s.angle;
-  while (diff > Math.PI) diff -= 2 * Math.PI;
-  while (diff < -Math.PI) diff += 2 * Math.PI;
-  s.angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, diff));
-  if (dist > 70 && Math.abs(diff) < 0.6 && state.fuel > 0) {
-    s.vx += Math.cos(s.angle) * THRUST * 0.7 * dt;
-    s.vy += Math.sin(s.angle) * THRUST * 0.7 * dt;
-    s.thrusting = true;
-    burnFuel(state, 2.2 * dt);
-  } else if (dist <= 70) {
-    s.vx *= 0.92; s.vy *= 0.92; // rem mendekati dermaga
+  if (dist < target.r + 12) {
+    ship.vx *= Math.pow(0.02, dt);
+    ship.vy *= Math.pow(0.02, dt);
+    return true; // arrived: docked
   }
-  const sp = Math.hypot(s.vx, s.vy);
-  if (sp > MAX_SPEED) { s.vx *= MAX_SPEED / sp; s.vy *= MAX_SPEED / sp; }
-  s.x += s.vx * dt;
-  s.y += s.vy * dt;
-  s.trail.push({ x: s.x, y: s.y, a: 0.55 });
-  if (s.trail.length > 26) s.trail.shift();
-  for (const t of s.trail) t.a *= 0.985;
-  return dist;
+  const want = Math.min(220, dist * 0.9);
+  ship.vx += ((dx / dist) * want - ship.vx) * Math.min(1, dt * 2.2);
+  ship.vy += ((dy / dist) * want - ship.vy) * Math.min(1, dt * 2.2);
+  ship.angle = Math.atan2(dy, dx);
+  ship.thrusting = true;
+  return false;
 }
 
-// Warp: lompat 55% sisa jarak ke tujuan, biaya fuel besar. Tidak bisa bila fuel kurang.
-export function warpTo(state, target) {
-  const from = { x: state.ship.x, y: state.ship.y };
-  const dist = Math.hypot(target.x - state.ship.x, target.y - state.ship.y);
-  const cost = warpCost(dist);
-  if (state.fuel < cost) return { ok: false, reason: 'FUEL KURANG UNTUK WARP' };
-  if (dist < 60) return { ok: false, reason: 'SUDAH DEKAT' };
-  burnFuel(state, cost);
-  state.ship.x += (target.x - state.ship.x) * 0.55;
-  state.ship.y += (target.y - state.ship.y) * 0.55;
-  state.ship.vx *= 0.3; state.ship.vy *= 0.3;
-  state.warpFlash = 1;
-  state.warpFrom = from;
-  return { ok: true, cost };
+// Warp (SPACE): leap 400 px toward the ship's facing, burn 15 fuel, 4 s
+// cooldown, leave a fading blue light trail and a white flash.
+export function doWarp(state) {
+  const ship = state.ship;
+  if (ship.warpCd > 0 || state.fuel < 15) return false;
+  const nx = ship.x + Math.cos(ship.angle) * WARP_JUMP;
+  const ny = ship.y + Math.sin(ship.angle) * WARP_JUMP;
+  ship.trail.push({ x1: ship.x, y1: ship.y, x2: nx, y2: ny, life: 1 });
+  ship.x = Math.max(30, Math.min(1250, nx));
+  ship.y = Math.max(30, Math.min(690, ny));
+  ship.warpCd = WARP_COOLDOWN;
+  ship.warpFlash = 0.3;
+  state.fuel = Math.max(0, state.fuel - 15);
+  return true;
 }
 
-// Merapat: jarak < 46 px dari pusat koloni.
-export function isDocked(state, colony) {
-  return Math.hypot(state.ship.x - colony.x, state.ship.y - colony.y) < 46;
-}
-
-// Jarak kapal ke koloni — dipakai HUD untuk "jarak ke tujuan" dan biaya rute.
-export function distanceToColony(state, colony) {
-  return Math.hypot(state.ship.x - colony.x, state.ship.y - colony.y);
+// Advance the ship one step: thrust or autopilot, then integrate and fade.
+export function updateHauler(state, dt) {
+  const ship = state.ship;
+  if (ship.warpCd > 0) ship.warpCd -= dt;
+  if (ship.warpFlash > 0) ship.warpFlash -= dt;
+  if (state.autopilot && state.target) {
+    if (applyAutopilot(ship, state.target, dt)) state.docked = state.target;
+  } else {
+    applyThrust(ship, state.keys, dt);
+    state.docked = null;
+  }
+  ship.vx *= Math.pow(0.4, dt); // space drag, light: drift stays visible
+  ship.vy *= Math.pow(0.4, dt);
+  ship.x = Math.max(28, Math.min(1252, ship.x + ship.vx * dt));
+  ship.y = Math.max(28, Math.min(692, ship.y + ship.vy * dt));
+  for (const seg of ship.trail) seg.life -= dt;
+  state.ship.trail = ship.trail.filter((seg) => seg.life > 0);
 }

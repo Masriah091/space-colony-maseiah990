@@ -1,29 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JALUR KOLONI — Kapal Kargo GEROBAK Antar-Koloni</title>
+<title>JALUR KOLONI — Kapal Kargo GEROBAK</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #05070f; height: 100%; }
-  body { display: flex; align-items: center; justify-content: center; font-family: monospace; }
-  #wrap { width: 1280px; max-width: 100vw; }
-  canvas { display: block; width: 100%; height: auto; background: #070b1e; }
-  #help { color: #8fa3c8; font-size: 13px; padding: 8px 4px; line-height: 1.5; }
-  #help b { color: #ffd166; }
+  html, body { margin: 0; padding: 0; background: #070b1c; height: 100%; overflow: hidden; }
+  #stage { display: block; margin: 0 auto; width: 1280px; height: 720px; }
+  canvas { display: block; width: 1280px; height: 720px; background: #070b1c; }
 </style>
 </head>
 <body>
-<div id="wrap">
+<div id="stage">
   <canvas id="game" width="1280" height="720"></canvas>
-  <div id="help">
-    <b>JALUR KOLONI</b> — Kapal kargo GEROBAK antar 6 koloni.
-    Beli murah di satu koloni, jual mahal di koloni lain. Harga berubah tiap kunjungan.
-    Antar kontrak sebelum batas Sol untuk bonus tepat waktu. Koloni Rimba Jauh membayar paling besar —
-    tapi jalurnya badai surya. WASD terbang · klik koloni = autopilot · SPACE warp ·
-    M pasar / peta · L buku besar · K serahkan kontrak · R isi fuel.
-    Game ini 100% offline: tanpa network, tanpa aset luar, suara disintesis WebAudio.
-  </div>
 </div>
 <script type="module" src="./main.js"></script>
 </body>

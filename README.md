@@ -1,66 +1,44 @@
-# JALUR KOLONI — Kapal Kargo GEROBAK Antar-Koloni
+# JALUR KOLONI v2 — Kapal Kargo GEROBAK
 
-[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/Masriah091/space-colony-maseiah990/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/Masriah091/space-colony-maseiah990/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 
-> Repo ini dibuat setelah kompetisi dibuka (4 Des 2026 19:00 WIB) dan berisi
-> entry asli yang ditulis dari nol di sesi build ini.
+Kapten kargo **GEROBAK** antar-koloni di peta bintang: beli murah di satu koloni,
+jual mahal di koloni lain, kejar kontrak sebelum Sol habis, dan hindari badai surya.
 
-Entry **@maseiah990** untuk kompetisi MakeFun
-[best-space-exploration-game-20261204-1200](https://make.fun/bounty/best-space-exploration-game-20261204-1200).
+- **Ekonomi hidup** — 5 barang (BERAS, GARAM, OBAT, MESIN, REMPAH), harga beda tiap
+  koloni dan berubah tiap kunjungan; kargo 12 slot.
+- **Kontrak berjangka** — 4 kontrak aktif, bonus +50% bila tepat waktu; koloni
+  terpencil Stasiun Embun meminta REMPAH dengan bayaran 3×.
+- **Terbang** — WASD thrust 140 px/s², klik koloni untuk autopilot, SPACE warp
+  (lompat 400 px, bakar 15 fuel, cooldown 4 dtk).
+- **Fuel & waktu** — fuel 100, badai surya membakar fuel 2,5×; Sol 18/24 menghitung mundur.
+- **Log** — buku besar pengiriman: rute, untung/rugi, kontrak, total profit.
 
-## Game-nya
+## Main
 
-Kamu kapten kapal kargo **GEROBAK** di peta bintang 6 koloni. Beli barang murah di
-satu koloni, jual mahal di koloni lain — harga berubah tiap kunjungan. Antar
-kontrak pengiriman sebelum batas Sol untuk bonus tepat waktu. Koloni terpencil
-**Rimba Jauh** meminta Rempah Langka dengan bayaran besar, tapi jalurnya badai surya.
+Buka `game/index.html` di browser desktop (tanpa server pun bisa lewat `node serve.ts`
+bila tersedia, atau serve statis apa pun). Tanpa network, tanpa library luar.
 
-- **Resource:** KREDIT + FUEL. Fuel terbakar tiap thrust dan warp; Sol terus berjalan.
-- **Log:** buku besar pengiriman (rute, untung/rugi) + log penemuan di HUD.
-- **Discovery:** menemukan Koloni Rimba Jauh membuka kontrak 900 kr.
-- **Peta:** 6 koloni — dekat aman/murah, jauh mahal/berisiko.
+- `WASD` terbang · klik koloni = autopilot · `SPACE` warp · `M` peta bintang ·
+  `L` buku besar · `B` beli · `J` jual (di dekat koloni, <100 px) · dobel-klik
+  koloni = buka pasar.
 
-## Cara main
+## Struktur
 
-- **WASD / panah** — terbang (thrust + drift Newton)
-- **Klik koloni** — autopilot ke sana
-- **SPACE** — warp (mahal fuel, lompat 55% jarak)
-- **M** — pasar (saat merapat) / peta penuh
-- **B / J** — beli / jual barang di pasar
-- **K** — serahkan kontrak (stamp TERKIRIM)
-- **L** — buku besar · **R** — isi fuel penuh
+- `game/main.js` — bootstrap, state, input, loop, staging screenshot
+- `game/hauler.js` — gerak kapal, thrust, autopilot, warp
+- `game/colonies.js` — 6 koloni di peta bintang
+- `game/market.js` — harga beli/jual ber-seed per koloni
+- `game/cargo.js` — muatan 12 slot
+- `game/fuel.js` — fuel, badai surya, hitung Sol
+- `game/ledgerLog.js` — log penemuan + buku besar pengiriman
+- `game/starMap.js` — peta mini + peta bintang penuh
+- `game/render.js` — semua gambar: planet, kapal, HUD, pasar, ticker
+- `game/audio.js` — efek suara WebAudio (warp, koin, stamp)
 
-## Teknologi
+Deterministik: seed `mulberry32(9901)`; tidak ada `Date.now()` / `Math.random()`
+tak ber-seed di logika game.
 
-HTML5 + canvas 2D vanilla, ES modules, tanpa library, tanpa build step, tanpa
-network. Suara WebAudio synthesized di dalam kode. RNG ber-seed tetap (mulberry32,
-seed 5505) — dua run menghasilkan output byte-identik.
-
-## Jalankan
-
-```sh
-node serve.ts
-# buka http://localhost:8080
-```
-
-Status screenshot deterministik: `?shot=cover`, `?shot=play`, `?shot=log`, `?shot=map`.
-
-## Struktur source
-
-| File | Tugas |
-|---|---|
-| `game/hauler.js` | Fisika kapal GEROBAK: thrust, drift, warp, merapat |
-| `game/colonies.js` | Data 6 koloni + kontrak + RNG ber-seed |
-| `game/market.js` | Harga, beli/jual, ticker, pergeseran harga per kunjungan |
-| `game/cargo.js` | Muatan palka + penyerahan kontrak |
-| `game/fuel.js` | Fuel, warp cost, jam Sol, badai surya |
-| `game/ledgerLog.js` | Log penemuan + buku besar pengiriman |
-| `game/starMap.js` | Peta bintang, rute, zona badai, peta mini |
-| `game/render.js` | Semua gambar di canvas |
-| `game/main.js` | State, loop, input, status screenshot |
-
-## Lisensi
-
-MIT — lihat `LICENSE`.
+Entri untuk kompetisi [best-space-exploration-game-20261204-1200](https://make.fun/bounty/best-space-exploration-game-20261204-1200) di make.fun.
